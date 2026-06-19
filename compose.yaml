@@ -1,0 +1,62 @@
+services:
+
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: todo_db
+      POSTGRES_USER: todo_user
+      POSTGRES_PASSWORD: todo_password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - backend-network
+    # Pas de ports exposés sur la machine hôte (sécurité)
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U todo_user -d todo_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    ports:
+      - "5000:5000"
+    environment:
+      DB_HOST: db
+      DB_NAME: todo_db
+      DB_USER: todo_user
+      DB_PASSWORD: todo_password
+      DB_PORT: 5432
+    networks:
+      - frontend-network
+      - backend-network
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "8080:80"
+    networks:
+      - frontend-network
+    depends_on:
+      - backend
+
+  # Bonus : Adminer pour visualiser la base de données
+  adminer:
+    image: adminer:latest
+    ports:
+      - "8081:8080"
+    networks:
+      - backend-network
+    depends_on:
+      db:
+        condition: service_healthy
+
+networks:
+  frontend-network:
+  backend-network:
+
+volumes:
+  postgres_data:
